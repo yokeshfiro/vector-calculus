@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vector Calculus Interactive 3D Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #020617;
+      color: #f8fafc;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    canvas {
+      touch-action: none;
+      display: block;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    /* Presenter mode full-viewport expansion */
+    body.presenter-active header {
+      display: none;
+    }
+    body.presenter-active main {
+      max-width: 100%;
+      padding: 0.75rem;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-cyan-500 selection:text-slate-950">
+
+  <!-- Top Header & Navigation -->
+  <header class="bg-slate-900/95 backdrop-blur border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-slate-950 font-extrabold text-xl shadow-lg shadow-cyan-500/20">
+          ∇
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">
+            Vector Calculus <span class="text-cyan-400">3D Live Studio</span>
+          </h1>
+          <p class="text-xs text-slate-400">Type any equation, point, or vector to simulate 3D geometry &amp; step-by-step math live</p>
+        </div>
+      </div>
+
+      <!-- 4 Interactive Simulator Tabs -->
+      <nav class="flex flex-wrap items-center gap-1.5 bg-slate-950 p-1.5 rounded-2xl border border-slate-800" aria-label="Simulator Modes">
+        <button id="tab-grad" type="button" onclick="switchTab('grad')" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-cyan-400 text-slate-950 shadow">
+          1. Gradient &amp; Normal (∇f)
+        </button>
+        <button id="tab-dir" type="button" onclick="switchTab('dir')" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-300 hover:text-white hover:bg-slate-900">
+          2. Directional Derivative
+        </button>
+        <button id="tab-angle" type="button" onclick="switchTab('angle')" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-300 hover:text-white hover:bg-slate-900">
+          3. Angle Between Surfaces
+        </button>
+        <button id="tab-field" type="button" onclick="switchTab('field')" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-300 hover:text-white hover:bg-slate-900">
+          4. Vector Field, Div &amp; Curl
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Interactive Workspace -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- =================================================================== -->
+    <!-- LEFT PANEL: LIVE EDITABLE INPUTS & STEP-BY-STEP MATH OUTPUT          -->
+    <!-- =================================================================== -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+
+      <!-- Quick-Fill Syllabus Examples Bar -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Quick-Fill Examples (Click &amp; Edit Any Value)</span>
+          <span class="text-[11px] text-slate-400">Live updates on typing</span>
+        </div>
+        <div id="preset-buttons" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Editable Equations & Coordinates Card -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+          <h2 id="panel-title" class="text-sm sm:text-base font-bold text-white">Gradient &amp; Surface Normal Inputs</h2>
+          <span id="parse-status" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            Valid Expression
+          </span>
+        </div>
+
+        <!-- Dynamic Input Fields Container -->
+        <div id="dynamic-inputs" class="space-y-3.5"></div>
+      </div>
+
+      <!-- Step-by-Step Mathematical Solution Card -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex-1 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-cyan-400">Live Step-by-Step Calculation</h3>
+          <button
+            type="button"
+            onclick="copyStepsToClipboard()"
+            class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition"
+          >
+            Copy Steps
+          </button>
+        </div>
+
+        <!-- Optional Status Badges (e.g., Solenoidal / Irrotational / Direction Rate) -->
+        <div id="result-badges" class="flex flex-wrap gap-2 mb-3"></div>
+
+        <!-- Steps Output -->
+        <div id="math-steps-list" class="space-y-2 overflow-y-auto max-h-[340px] pr-1"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- RIGHT PANEL: INTERACTIVE 3D SIMULATION CANVAS                       -->
+    <!-- =================================================================== -->
+    <section class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+      <!-- Canvas Toolbar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+        <div>
+          <h2 id="viz-heading" class="text-sm sm:text-base font-bold text-white">3D Surface &amp; Gradient Vector Simulation</h2>
+          <p id="viz-subheading" class="text-xs text-slate-400">Drag to rotate 3D space • Scroll or use buttons to zoom</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onclick="adjustZoom(1.18)"
+            title="Zoom In"
+            class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-700 transition"
+          >
+            + Zoom
+          </button>
+          <button
+            type="button"
+            onclick="adjustZoom(0.85)"
+            title="Zoom Out"
+            class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-700 transition"
+          >
+            − Zoom
+          </button>
+          <button
+            id="btn-spin"
+            type="button"
+            onclick="toggleSpin()"
+            class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition"
+          >
+            Auto-Rotate: OFF
+          </button>
+          <button
+            type="button"
+            onclick="resetCamera()"
+            class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition"
+          >
+            Reset Camera
+          </button>
+          <button
+            id="btn-presenter"
+            type="button"
+            onclick="togglePresenterMode()"
+            class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition"
+          >
+            Presenter Mode
+          </button>
+        </div>
+      </div>
+
+      <!-- 3D Interactive Canvas Container -->
+      <div id="canvas-wrapper" class="relative w-full h-[410px] sm:h-[510px] my-3 rounded-2xl overflow-hidden bg-slate-950 border border-slate-800">
+        <canvas id="simCanvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+
+        <!-- Live Numerical HUD Overlay -->
+        <div id="viz-hud" class="absolute top-3 left-3 bg-slate-900/90 backdrop-blur border border-slate-700/80 rounded-xl p-3 text-xs space-y-1 max-w-[290px] pointer-events-none shadow-lg"></div>
+
+        <!-- Bottom-Right Axis Helper Hint -->
+        <div class="absolute bottom-3 right-3 bg-slate-900/80 backdrop-blur border border-slate-800 rounded-lg px-2.5 py-1 text-[11px] text-slate-400 pointer-events-none">
+          Drag: Orbit • Wheel: Zoom
+        </div>
+      </div>
+
+      <!-- Color-Coded Legend -->
+      <div id="viz-legend" class="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-800 text-xs text-slate-300"></div>
+    </section>
+
+  </main>
+
+  <!-- Toast Feedback Box (No alert() used) -->
+  <div id="toast-msg" class="fixed bottom-5 right-5 z-50 hidden bg-slate-800 text-white border border-cyan-400/50 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold"></div>
+
+  <script>
+    // =========================================================================
+    // 1. SAFE & FLEXIBLE MATH EXPRESSION PARSER (IMPLICIT MULTIPLICATION)
+    // =========================================================================
+    function compileMathExpr(rawExpr) {
+      if (!rawExpr || typeof rawExpr !== "string") {
+        throw new Error("Empty expression");
+      }
+      let expr = rawExpr.trim();
+      // If user typed an equation with '=', rewrite "LHS = RHS" as "(LHS) - (RHS)"
+      if (expr.includes("=")) {
+        const parts = expr.split("=");
+        if (parts.length === 2 && parts[0].trim() && parts[1].trim()) {
+          expr = `(${parts[0].trim()}) - (${parts[1].trim()})`;
+        }
+      }
+
+      // Normalize unicode minus and caret power
+      expr = expr.replace(/−/g, "-").replace(/\^/g, "**");
+
+      // Protect function names temporarily
+      const funcs = ["sin", "cos", "tan", "sqrt", "abs", "exp", "log", "asin", "acos", "atan"];
+      funcs.forEach((fn, idx) => {
+        const re = new RegExp(`\\b${fn}\\b`, "gi");
+        expr = expr.replace(re, `__FN${idx}__`);
+      });
+      expr = expr.replace(/\bpi\b/gi, "__PI__");
+
+      // Implicit multiplication rules:
+      // 1) number followed by variable, '(', or function token: e.g., 2x -> 2*x, 3(x+y) -> 3*(x+y)
+      expr = expr.replace(/(\d)([xyz(]|__FN|__PI__)/gi, "$1*$2");
+      // 2) closing parenthesis followed by number, variable, '(', or function: e.g., (x+1)(y+1) -> (x+1)*(y+1)
+      expr = expr.replace(/(\))(\d|[xyz(]|__FN|__PI__)/gi, "$1*$2");
+      // 3) adjacent variables: e.g., xy -> x*y, xyz -> x*y*z, x^2y -> x**2*y
+      let prev;
+      do {
+        prev = expr;
+        expr = expr.replace(/([xyz])([xyz(]|__FN|__PI__)/gi, "$1*$2");
+      } while (expr !== prev);
+
+      // Restore functions and constants to Math.*
+      funcs.forEach((fn, idx) => {
+        const re = new RegExp(`__FN${idx}__`, "g");
+        expr = expr.replace(re, `Math.${fn}`);
+      });
+      expr = expr.replace(/__PI__/g, "Math.PI");
+
+      // Disallow unsafe characters
+      const sanitizedCheck = expr.replace(/Math\.(sin|cos|tan|sqrt|abs|exp|log|asin|acos|atan|PI)/g, "");
+      if (/[^0-9xyz+\-*/().,\s]/i.test(sanitizedCheck)) {
+        throw new Error("Unsupported symbol in expression");
+      }
+
+      const fn = new Function("x", "y", "z", `"use strict"; return (${expr});`);
+      // Quick smoke test at (1, 1, 1)
+      const testVal = fn(1, 1, 1);
+      if (typeof testVal !== "number" || Number.isNaN(testVal)) {
+        // Might be singular at (1,1,1), test at (0.7, -0.4, 0.3)
+        const testVal2 = fn(0.7, -0.4, 0.3);
+        if (typeof testVal2 !== "number" || Number.isNaN(testVal2)) {
+          throw new Error("Invalid formula evaluation");
+        }
+      }
+      return fn;
+    }
+
+    // High-accuracy central difference partial derivatives
+    function partialX(fn, x, y, z, h = 1e-5) {
+      return (fn(x + h, y, z) - fn(x - h, y, z)) / (2 * h);
+    }
+    function partialY(fn, x, y, z, h = 1e-5) {
+      return (fn(x, y + h, z) - fn(x, y - h, z)) / (2 * h);
+    }
+    function partialZ(fn, x, y, z, h = 1e-5) {
+      return (fn(x, y, z + h) - fn(x, y, z - h)) / (2 * h);
+    }
+    function gradientAt(fn, x, y, z) {
+      return [partialX(fn, x, y, z), partialY(fn, x, y, z), partialZ(fn, x, y, z)];
+    }
+
+    function fmtNum(n) {
+      if (Math.abs(n) < 1e-9) return "0";
+      return Number(n.toFixed(3)).toString();
+    }
+
+    function fmtVec(v) {
+      const [a, b, c] = v.map((n) => (Math.abs(n) < 1e-9 ? 0 : Number(n.toFixed(3))));
+      const sB = b >= 0 ? `+ ${b}j` : `− ${Math.abs(b)}j`;
+      const sC = c >= 0 ? `+ ${c}k` : `− ${Math.abs(c)}k`;
+      return `${a}i ${sB} ${sC}`;
+    }
+
+    // =========================================================================
+    // 2. STATE & SYLLABUS PRESETS FOR ALL 4 TABS
+    // =========================================================================
+    let activeTab = "grad";
+
+    const state = {
+      grad: {
+        expr: "x^2 + y^2 - z",
+        x0: 1,
+        y0: 2,
+        z0: 5,
+        snapToSurface: true
+      },
+      dir: {
+        expr: "x*y*z",
+        x0: 1,
+        y0: 1,
+        z0: 1,
+        vx: 1,
+        vy: 1,
+        vz: 1
+      },
+      angle: {
+        expr1: "x^2 + y^2 + z^2 - 9",
+        expr2: "x^2 + y^2 - z - 5",
+        x0: 2,
+        y0: -1,
+        z0: 2
+      },
+      field: {
+        fx: "z",
+        fy: "x",
+        fz: "y",
+        x0: 1,
+        y0: 1,
+        z0: 1
+      }
+    };
+
+    const presets = {
+      grad: [
+        { label: "Q.19: z = x² + y² at (1,2,5)", apply: () => ({ expr: "x^2 + y^2 - z", x0: 1, y0: 2, z0: 5, snapToSurface: true }) },
+        { label: "Q.18: x² − y² + z = 2 at (1,−1,2)", apply: () => ({ expr: "x^2 - y^2 + z - 2", x0: 1, y0: -1, z0: 2, snapToSurface: true }) },
+        { label: "Q.7: f = x² + y² at (3,4,0)", apply: () => ({ expr: "x^2 + y^2", x0: 3, y0: 4, z0: 0, snapToSurface: false }) },
+        { label: "Q.5: φ = x² + y − z − 1 at (1,0,0)", apply: () => ({ expr: "x^2 + y - z - 1", x0: 1, y0: 0, z0: 0, snapToSurface: true }) },
+        { label: "Q.6: φ = xyz at (1,1,1)", apply: () => ({ expr: "x*y*z", x0: 1, y0: 1, z0: 1, snapToSurface: false }) }
+      ],
+      dir: [
+        { label: "Q.14: xyz at (1,1,1), i+j+k", apply: () => ({ expr: "x*y*z", x0: 1, y0: 1, z0: 1, vx: 1, vy: 1, vz: 1 }) },
+        { label: "Q.15: x²yz+4xz² at (1,1,1), i+j−k", apply: () => ({ expr: "x^2*y*z + 4*x*z^2", x0: 1, y0: 1, z0: 1, vx: 1, vy: 1, vz: -1 }) },
+        { label: "Q.16: xy+yz+zx at (1,2,0), i+2j+2k", apply: () => ({ expr: "x*y + y*z + z*x", x0: 1, y0: 2, z0: 0, vx: 1, vy: 2, vz: 2 }) },
+        { label: "Q.40: 2xy+5yz+zx at (1,2,3), 3i−5j+4k", apply: () => ({ expr: "2*x*y + 5*y*z + z*x", x0: 1, y0: 2, z0: 3, vx: 3, vy: -5, vz: 4 }) },
+        { label: "Q.42: xy²+yz³ at (2,−1,1), i+2j+k", apply: () => ({ expr: "x*y^2 + y*z^3", x0: 2, y0: -1, z0: 1, vx: 1, vy: 2, vz: 1 }) }
+      ],
+      angle: [
+        { label: "Q.20: Sphere & Paraboloid at (2,−1,2)", apply: () => ({ expr1: "x^2 + y^2 + z^2 - 9", expr2: "x^2 + y^2 - z - 5", x0: 2, y0: -1, z0: 2 }) },
+        { label: "Q.21: xy²z−3x−z² & 3x²−y²+2z−1 at (1,−2,1)", apply: () => ({ expr1: "x*y^2*z - 3*x - z^2", expr2: "3*x^2 - y^2 + 2*z - 1", x0: 1, y0: -2, z0: 1 }) },
+        { label: "Orthogonal Planes: x−2=0 & y−1=0", apply: () => ({ expr1: "x - 2", expr2: "y - 1", x0: 2, y0: 1, z0: 1 }) }
+      ],
+      field: [
+        { label: "Q.31: Solenoidal (zi + xj + yk)", apply: () => ({ fx: "z", fy: "x", fz: "y", x0: 1, y0: 1, z0: 1 }) },
+        { label: "Q.25: Sink Field at (1,−1,2)", apply: () => ({ fx: "x^2*z", fy: "-2*y^3*z^2", fz: "x*y^2*z", x0: 1, y0: -1, z0: 2 }) },
+        { label: "Q.28: Curl Field at (1,−1,1)", apply: () => ({ fx: "x*y*z", fy: "3*x^2*y", fz: "x*z^2 - y^2*z", x0: 1, y0: -1, z0: 1 }) },
+        { label: "Q.32: Irrotational Field", apply: () => ({ fx: "6*x*y + z^3", fy: "3*x^2 - z", fz: "3*x*z^2 - y", x0: 1, y0: 1, z0: 1 }) },
+        { label: "Radial Source (xi + yj + zk)", apply: () => ({ fx: "x", fy: "y", fz: "z", x0: 1, y0: 1, z0: 1 }) },
+        { label: "Swirling Vortex (−yi + xj)", apply: () => ({ fx: "-y", fy: "x", fz: "0", x0: 1, y0: 0, z0: 0 }) }
+      ]
+    };
+
+    // =========================================================================
+    // 3. TAB & INPUT UI BUILDER
+    // =========================================================================
+    function switchTab(tab) {
+      activeTab = tab;
+      const tabs = ["grad", "dir", "angle", "field"];
+      tabs.forEach((t) => {
+        const el = document.getElementById(`tab-${t}`);
+        if (!el) return;
+        el.className =
+          t === tab
+            ? "px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-cyan-400 text-slate-950 shadow"
+            : "px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-300 hover:text-white hover:bg-slate-900";
+      });
+
+      renderPresets();
+      renderInputsUI();
+      runSimulation();
+    }
+
+    function renderPresets() {
+      const container = document.getElementById("preset-buttons");
+      const list = presets[activeTab] || [];
+      container.innerHTML = list
+        .map(
+          (p, i) => `
+          <button
+            type="button"
+            onclick="applyPreset(${i})"
+            class="px-2.5 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 text-xs font-medium text-slate-200 border border-slate-800 hover:border-cyan-500/40 transition"
+          >
+            ${p.label}
+          </button>
+        `
+        )
+        .join("");
+    }
+
+    function applyPreset(index) {
+      const p = presets[activeTab][index];
+      if (!p) return;
+      state[activeTab] = { ...state[activeTab], ...p.apply() };
+      renderInputsUI();
+      runSimulation();
+      showToast(`Loaded: ${p.label}`);
+    }
+
+    function renderInputsUI() {
+      const container = document.getElementById("dynamic-inputs");
+      const titleEl = document.getElementById("panel-title");
+      const s = state[activeTab];
+
+      if (activeTab === "grad") {
+        titleEl.textContent = "1. Gradient & Surface Normal (∇f)";
+        container.innerHTML = `
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">
+              Scalar Function / Implicit Surface <span class="text-cyan-400 font-mono">f(x, y, z) = 0</span>
+            </label>
+            <input
+              type="text"
+              value="${escapeHtml(s.expr)}"
+              oninput="updateField('grad', 'expr', this.value)"
+              placeholder="e.g., x^2 + y^2 - z"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none font-mono text-sm text-white"
+            />
+          </div>
+          <div class="grid grid-cols-3 gap-2.5">
+            ${coordInputHtml("grad", "x0", "x₀", s.x0)}
+            ${coordInputHtml("grad", "y0", "y₀", s.y0)}
+            ${coordInputHtml("grad", "z0", "z₀", s.z0)}
+          </div>
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none pt-1">
+            <input
+              type="checkbox"
+              ${s.snapToSurface ? "checked" : ""}
+              onchange="updateBoolField('grad', 'snapToSurface', this.checked)"
+              class="rounded accent-cyan-400 w-4 h-4"
+            />
+            <span>Plot level surface <code class="text-cyan-300">f(x,y,z) = f(P)</code> passing through point P</span>
+          </label>
+        `;
+      } else if (activeTab === "dir") {
+        titleEl.textContent = "2. Directional Derivative (D_u φ = ∇φ · û)";
+        container.innerHTML = `
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">
+              Scalar Function <span class="text-cyan-400 font-mono">φ(x, y, z)</span>
+            </label>
+            <input
+              type="text"
+              value="${escapeHtml(s.expr)}"
+              oninput="updateField('dir', 'expr', this.value)"
+              placeholder="e.g., x*y*z"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none font-mono text-sm text-white"
+            />
+          </div>
+          <div>
+            <span class="block text-xs font-semibold text-slate-300 mb-1">Evaluation Point <span class="text-amber-300 font-mono">P(x₀, y₀, z₀)</span></span>
+            <div class="grid grid-cols-3 gap-2.5">
+              ${coordInputHtml("dir", "x0", "x₀", s.x0)}
+              ${coordInputHtml("dir", "y0", "y₀", s.y0)}
+              ${coordInputHtml("dir", "z0", "z₀", s.z0)}
+            </div>
+          </div>
+          <div>
+            <span class="block text-xs font-semibold text-slate-300 mb-1">Direction Vector <span class="text-emerald-300 font-mono">v = ai + bj + ck</span></span>
+            <div class="grid grid-cols-3 gap-2.5">
+              ${coordInputHtml("dir", "vx", "a (i)", s.vx)}
+              ${coordInputHtml("dir", "vy", "b (j)", s.vy)}
+              ${coordInputHtml("dir", "vz", "c (k)", s.vz)}
+            </div>
+          </div>
+        `;
+      } else if (activeTab === "angle") {
+        titleEl.textContent = "3. Angle Between Two Surfaces";
+        container.innerHTML = `
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">
+              Surface 1 Equation <span class="text-cyan-400 font-mono">f(x, y, z) = 0</span>
+            </label>
+            <input
+              type="text"
+              value="${escapeHtml(s.expr1)}"
+              oninput="updateField('angle', 'expr1', this.value)"
+              placeholder="e.g., x^2 + y^2 + z^2 - 9"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none font-mono text-sm text-white"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">
+              Surface 2 Equation <span class="text-amber-400 font-mono">g(x, y, z) = 0</span>
+            </label>
+            <input
+              type="text"
+              value="${escapeHtml(s.expr2)}"
+              oninput="updateField('angle', 'expr2', this.value)"
+              placeholder="e.g., x^2 + y^2 - z - 5"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-400 focus:outline-none font-mono text-sm text-white"
+            />
+          </div>
+          <div>
+            <span class="block text-xs font-semibold text-slate-300 mb-1">Point of Intersection <span class="text-emerald-300 font-mono">P(x₀, y₀, z₀)</span></span>
+            <div class="grid grid-cols-3 gap-2.5">
+              ${coordInputHtml("angle", "x0", "x₀", s.x0)}
+              ${coordInputHtml("angle", "y0", "y₀", s.y0)}
+              ${coordInputHtml("angle", "z0", "z₀", s.z0)}
+            </div>
+          </div>
+        `;
+      } else if (activeTab === "field") {
+        titleEl.textContent = "4. 3D Vector Field, Divergence & Curl";
+        container.innerHTML = `
+          <div class="space-y-2">
+            <span class="block text-xs font-semibold text-slate-300">Vector Point Function <span class="text-cyan-400 font-mono">F = Fₓi + Fᵧj + F₂k</span></span>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 font-mono mb-0.5">Fₓ (i component)</label>
+                <input type="text" value="${escapeHtml(s.fx)}" oninput="updateField('field', 'fx', this.value)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none font-mono text-xs sm:text-sm text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 font-mono mb-0.5">Fᵧ (j component)</label>
+                <input type="text" value="${escapeHtml(s.fy)}" oninput="updateField('field', 'fy', this.value)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none font-mono text-xs sm:text-sm text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 font-mono mb-0.5">F₂ (k component)</label>
+                <input type="text" value="${escapeHtml(s.fz)}" oninput="updateField('field', 'fz', this.value)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 focus:outline-none font-mono text-xs sm:text-sm text-white" />
+              </div>
+            </div>
+          </div>
+          <div>
+            <span class="block text-xs font-semibold text-slate-300 mb-1">Probe Point <span class="text-amber-300 font-mono">P(x₀, y₀, z₀)</span></span>
+            <div class="grid grid-cols-3 gap-2.5">
+              ${coordInputHtml("field", "x0", "x₀", s.x0)}
+              ${coordInputHtml("field", "y0", "y₀", s.y0)}
+              ${coordInputHtml("field", "z0", "z₀", s.z0)}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function coordInputHtml(tabKey, fieldKey, label, val) {
+      return `
+        <div class="bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5">
+          <label class="block text-[11px] text-slate-400 font-mono">${label}</label>
+          <input
+            type="number"
+            step="0.5"
+            value="${val}"
+            oninput="updateNumField('${tabKey}', '${fieldKey}', this.value)"
+            class="w-full bg-transparent font-mono text-sm font-bold text-white focus:outline-none"
+          />
+        </div>
+      `;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function updateField(tab, key, val) {
+      state[tab][key] = val;
+      runSimulation();
+    }
+
+    function updateNumField(tab, key, val) {
+      const parsed = parseFloat(val);
+      state[tab][key] = Number.isFinite(parsed) ? parsed : 0;
+      runSimulation();
+    }
+
+    function updateBoolField(tab, key, checked) {
+      state[tab][key] = checked;
+      runSimulation();
+    }
+
+    // =========================================================================
+    // 4. MATHEMATICAL COMPUTATION & SCENE DATA BUILDER
+    // =========================================================================
+    let currentScene = null;
+    let lastCopiedSteps = "";
+
+    function setParseStatus(ok, msg) {
+      const badge = document.getElementById("parse-status");
+      if (ok) {
+        badge.textContent = msg || "Live & Valid";
+        badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30";
+      } else {
+        badge.textContent = msg || "Syntax Error";
+        badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30";
+      }
+    }
+
+    // Solve z numerically for implicit surface fn(x,y,z) = targetVal near zGuess
+    function solveSurfaceZ(fn, x, y, targetVal, zGuess = 0) {
+      let z = zGuess;
+      for (let iter = 0; iter < 12; iter++) {
+        const fVal = fn(x, y, z) - targetVal;
+        if (Math.abs(fVal) < 1e-4) return z;
+        const dfdz = partialZ(fn, x, y, z, 1e-4);
+        if (Math.abs(dfdz) < 1e-5) break;
+        const step = fVal / dfdz;
+        z -= Math.max(-2.5, Math.min(2.5, step));
+      }
+      if (Math.abs(fn(x, y, z) - targetVal) < 0.25 && Math.abs(z) <= 6) {
+        return z;
+      }
+      return null;
+    }
+
+    function runSimulation() {
+      const badgesEl = document.getElementById("result-badges");
+      const stepsEl = document.getElementById("math-steps-list");
+      const hudEl = document.getElementById("viz-hud");
+      const legendEl = document.getElementById("viz-legend");
+
+      try {
+        if (activeTab === "grad") {
+          const s = state.grad;
+          const fn = compileMathExpr(s.expr);
+          setParseStatus(true, "Live & Valid");
+
+          const grad = gradientAt(fn, s.x0, s.y0, s.z0);
+          const mag = Math.hypot(...grad);
+          const unit = mag > 1e-8 ? grad.map((c) => c / mag) : [0, 0, 0];
+          const fAtP = fn(s.x0, s.y0, s.z0);
+
+          document.getElementById("viz-heading").textContent = "3D Surface & Gradient / Normal Vector";
+          document.getElementById("viz-subheading").textContent = "Cyan mesh = level surface through P • Green = ∇f • Amber = unit normal n̂";
+
+          badgesEl.innerHTML = `
+            <span class="px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 text-xs font-mono font-bold">
+              |∇f| = ${fmtNum(mag)}
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-mono font-bold">
+              f(P) = ${fmtNum(fAtP)}
+            </span>
+          `;
+
+          const steps = [
+            `Function: f(x, y, z) = ${s.expr}`,
+            `Partial derivatives at P(${s.x0}, ${s.y0}, ${s.z0}): ∂f/∂x = ${fmtNum(grad[0])}, ∂f/∂y = ${fmtNum(grad[1])}, ∂f/∂z = ${fmtNum(grad[2])}`,
+            `Gradient vector: ∇f = ${fmtVec(grad)}`,
+            `Magnitude: |∇f| = √(${fmtNum(grad[0])}² + ${fmtNum(grad[1])}² + ${fmtNum(grad[2])}²) = ${fmtNum(mag)}`,
+            `Unit Normal Vector: n̂ = ∇f / |∇f| = ${fmtVec(unit)}`
+          ];
+          renderSteps(steps);
+
+          hudEl.innerHTML = `
+            <div class="text-slate-300 font-mono">Point P: (${s.x0}, ${s.y0}, ${s.z0})</div>
+            <div class="text-emerald-300 font-mono font-bold">∇f = ${fmtVec(grad)}</div>
+            <div class="text-amber-300 font-mono">n̂ = ${fmtVec(unit)}</div>
+            <div class="text-cyan-300 font-mono">|∇f| = ${fmtNum(mag)}</div>
+          `;
+
+          legendEl.innerHTML = `
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-cyan-400"></span>Level Surface f = ${fmtNum(fAtP)}</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-yellow-300"></span>Point P</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-400"></span>Gradient ∇f</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400"></span>Unit Normal n̂</div>
+          `;
+
+          const displayScale = mag > 3.2 ? 3.2 / mag : 1;
+          currentScene = {
+            type: "surfaces",
+            point: [s.x0, s.y0, s.z0],
+            surfaces: s.snapToSurface
+              ? [
+                  {
+                    color: "rgba(34, 211, 238, 0.34)",
+                    evalZ: (x, y) => solveSurfaceZ(fn, x, y, fAtP, s.z0)
+                  }
+                ]
+              : [],
+            vectors: [
+              { vec: grad.map((v) => v * displayScale), color: "#34d399", label: "∇f" },
+              { vec: unit.map((v) => v * 1.6), color: "#fbbf24", label: "n̂" }
+            ]
+          };
+        } else if (activeTab === "dir") {
+          const s = state.dir;
+          const fn = compileMathExpr(s.expr);
+          setParseStatus(true, "Live & Valid");
+
+          const grad = gradientAt(fn, s.x0, s.y0, s.z0);
+          const vVec = [s.vx, s.vy, s.vz];
+          const vMag = Math.hypot(...vVec);
+          const uHat = vMag > 1e-8 ? vVec.map((c) => c / vMag) : [0, 0, 0];
+          const dirDeriv = grad[0] * uHat[0] + grad[1] * uHat[1] + grad[2] * uHat[2];
+          const gradMag = Math.hypot(...grad);
+          const cosAng = gradMag > 1e-8 && vMag > 1e-8 ? Math.max(-1, Math.min(1, dirDeriv / gradMag)) : 0;
+          const angleDeg = (Math.acos(cosAng) * 180) / Math.PI;
+          const fAtP = fn(s.x0, s.y0, s.z0);
+
+          document.getElementById("viz-heading").textContent = "Directional Derivative & Steepest Ascent Projection";
+          document.getElementById("viz-subheading").textContent = "Compare steepest ascent ∇φ (green) with chosen unit direction û (orange)";
+
+          const trendLabel = dirDeriv > 1e-5 ? "Increasing (+)" : dirDeriv < -1e-5 ? "Decreasing (−)" : "Stationary (0)";
+          const trendColor = dirDeriv > 1e-5 ? "emerald" : dirDeriv < -1e-5 ? "rose" : "slate";
+
+          badgesEl.innerHTML = `
+            <span class="px-2.5 py-1 rounded-lg bg-${trendColor}-500/15 text-${trendColor}-300 border border-${trendColor}-500/30 text-xs font-mono font-bold">
+              D_u φ = ${fmtNum(dirDeriv)} (${trendLabel})
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 text-xs font-mono font-bold">
+              Angle(∇φ, û) = ${fmtNum(angleDeg)}°
+            </span>
+          `;
+
+          const steps = [
+            `Gradient at P(${s.x0}, ${s.y0}, ${s.z0}): ∇φ = ${fmtVec(grad)}`,
+            `Direction vector: v = ${fmtVec(vVec)}  ⇒  |v| = ${fmtNum(vMag)}`,
+            `Unit direction vector: û = v / |v| = ${fmtVec(uHat)}`,
+            `Directional Derivative: D_u φ = ∇φ · û = (${fmtNum(grad[0])})(${fmtNum(uHat[0])}) + (${fmtNum(grad[1])})(${fmtNum(uHat[1])}) + (${fmtNum(grad[2])})(${fmtNum(uHat[2])})`,
+            `Result: D_u φ = ${fmtNum(dirDeriv)} (Max possible rate |∇φ| = ${fmtNum(gradMag)})`
+          ];
+          renderSteps(steps);
+
+          hudEl.innerHTML = `
+            <div class="text-slate-300 font-mono">Point P: (${s.x0}, ${s.y0}, ${s.z0})</div>
+            <div class="text-emerald-300 font-mono">∇φ = ${fmtVec(grad)}</div>
+            <div class="text-amber-300 font-mono">û = ${fmtVec(uHat)}</div>
+            <div class="text-cyan-300 font-mono font-bold">D_u φ = ${fmtNum(dirDeriv)}</div>
+          `;
+
+          legendEl.innerHTML = `
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-cyan-400"></span>Level Surface φ = ${fmtNum(fAtP)}</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-400"></span>Steepest Gradient ∇φ</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400"></span>Unit Direction û</div>
+          `;
+
+          const gScale = gradMag > 3 ? 3 / gradMag : 1;
+          currentScene = {
+            type: "surfaces",
+            point: [s.x0, s.y0, s.z0],
+            surfaces: [
+              {
+                color: "rgba(34, 211, 238, 0.24)",
+                evalZ: (x, y) => solveSurfaceZ(fn, x, y, fAtP, s.z0)
+              }
+            ],
+            vectors: [
+              { vec: grad.map((v) => v * gScale), color: "#34d399", label: "∇φ" },
+              { vec: uHat.map((v) => v * 2.0), color: "#fbbf24", label: "û" }
+            ],
+            angleArc: {
+              v1: grad.map((v) => v * gScale),
+              v2: uHat.map((v) => v * 2.0),
+              label: `${fmtNum(angleDeg)}°`
+            }
+          };
+        } else if (activeTab === "angle") {
+          const s = state.angle;
+          const f1 = compileMathExpr(s.expr1);
+          const f2 = compileMathExpr(s.expr2);
+          setParseStatus(true, "Both Surfaces Valid");
+
+          const n1 = gradientAt(f1, s.x0, s.y0, s.z0);
+          const n2 = gradientAt(f2, s.x0, s.y0, s.z0);
+          const mag1 = Math.hypot(...n1);
+          const mag2 = Math.hypot(...n2);
+          const dot = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2];
+          const cosTheta = mag1 > 1e-8 && mag2 > 1e-8 ? Math.max(-1, Math.min(1, dot / (mag1 * mag2))) : 0;
+          const thetaDeg = (Math.acos(cosTheta) * 180) / Math.PI;
+          const acuteDeg = thetaDeg > 90 ? 180 - thetaDeg : thetaDeg;
+
+          document.getElementById("viz-heading").textContent = "Intersecting 3D Surfaces & Angle Between Normals";
+          document.getElementById("viz-subheading").textContent = "Surface 1 (cyan) & Surface 2 (amber) with normal vectors n₁ and n₂ at P";
+
+          badgesEl.innerHTML = `
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-mono font-bold">
+              Angle θ = ${fmtNum(thetaDeg)}° (Acute: ${fmtNum(acuteDeg)}°)
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-purple-500/15 text-purple-300 border border-purple-500/30 text-xs font-mono font-bold">
+              cos θ = ${fmtNum(cosTheta)}
+            </span>
+          `;
+
+          const steps = [
+            `Surface 1 Normal at P(${s.x0}, ${s.y0}, ${s.z0}): n₁ = ∇f = ${fmtVec(n1)},  |n₁| = ${fmtNum(mag1)}`,
+            `Surface 2 Normal at P(${s.x0}, ${s.y0}, ${s.z0}): n₂ = ∇g = ${fmtVec(n2)},  |n₂| = ${fmtNum(mag2)}`,
+            `Dot Product: n₁ · n₂ = (${fmtNum(n1[0])})(${fmtNum(n2[0])}) + (${fmtNum(n1[1])})(${fmtNum(n2[1])}) + (${fmtNum(n1[2])})(${fmtNum(n2[2])}) = ${fmtNum(dot)}`,
+            `cos θ = (n₁ · n₂) / (|n₁| |n₂|) = ${fmtNum(dot)} / (${fmtNum(mag1)} × ${fmtNum(mag2)}) = ${fmtNum(cosTheta)}`,
+            `Angle between surfaces: θ = cos⁻¹(${fmtNum(cosTheta)}) = ${fmtNum(thetaDeg)}°`
+          ];
+          renderSteps(steps);
+
+          hudEl.innerHTML = `
+            <div class="text-slate-300 font-mono">Point P: (${s.x0}, ${s.y0}, ${s.z0})</div>
+            <div class="text-emerald-300 font-mono">n₁ = ${fmtVec(n1)}</div>
+            <div class="text-fuchsia-300 font-mono">n₂ = ${fmtVec(n2)}</div>
+            <div class="text-amber-300 font-mono font-bold">Angle θ = ${fmtNum(thetaDeg)}°</div>
+          `;
+
+          legendEl.innerHTML = `
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-cyan-400"></span>Surface 1</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-orange-400"></span>Surface 2</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-400"></span>Normal n₁</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-fuchsia-400"></span>Normal n₂</div>
+          `;
+
+          const u1 = mag1 > 1e-8 ? n1.map((v) => (v / mag1) * 2.2) : [0, 0, 0];
+          const u2 = mag2 > 1e-8 ? n2.map((v) => (v / mag2) * 2.2) : [0, 0, 0];
+          const val1 = f1(s.x0, s.y0, s.z0);
+          const val2 = f2(s.x0, s.y0, s.z0);
+
+          currentScene = {
+            type: "surfaces",
+            point: [s.x0, s.y0, s.z0],
+            surfaces: [
+              {
+                color: "rgba(34, 211, 238, 0.34)",
+                evalZ: (x, y) => solveSurfaceZ(f1, x, y, val1, s.z0)
+              },
+              {
+                color: "rgba(251, 146, 60, 0.34)",
+                evalZ: (x, y) => solveSurfaceZ(f2, x, y, val2, s.z0)
+              }
+            ],
+            vectors: [
+              { vec: u1, color: "#34d399", label: "n₁" },
+              { vec: u2, color: "#e879f9", label: "n₂" }
+            ],
+            angleArc: {
+              v1: u1,
+              v2: u2,
+              label: `${fmtNum(thetaDeg)}°`
+            }
+          };
+        } else if (activeTab === "field") {
+          const s = state.field;
+          const fxFn = compileMathExpr(s.fx);
+          const fyFn = compileMathExpr(s.fy);
+          const fzFn = compileMathExpr(s.fz);
+          setParseStatus(true, "Vector Field Valid");
+
+          const { x0, y0, z0 } = s;
+          const fAtP = [fxFn(x0, y0, z0), fyFn(x0, y0, z0), fzFn(x0, y0, z0)];
+
+          // Divergence = dFx/dx + dFy/dy + dFz/dz
+          const dFxdx = partialX(fxFn, x0, y0, z0);
+          const dFydy = partialY(fyFn, x0, y0, z0);
+          const dFzdz = partialZ(fzFn, x0, y0, z0);
+          const divVal = dFxdx + dFydy + dFzdz;
+
+          // Curl = (dFz/dy - dFy/dz)i + (dFx/dz - dFz/dx)j + (dFy/dx - dFx/dy)k
+          const curlX = partialY(fzFn, x0, y0, z0) - partialZ(fyFn, x0, y0, z0);
+          const curlY = partialZ(fxFn, x0, y0, z0) - partialX(fzFn, x0, y0, z0);
+          const curlZ = partialX(fyFn, x0, y0, z0) - partialY(fxFn, x0, y0, z0);
+          const curlVec = [curlX, curlY, curlZ];
+          const curlMag = Math.hypot(...curlVec);
+
+          // Check across sample points whether globally solenoidal / irrotational
+          const samplePts = [
+            [x0, y0, z0],
+            [0.5, -0.5, 1.2],
+            [-1.1, 0.8, -0.6]
+          ];
+          const isSolenoidal = samplePts.every(([px, py, pz]) => {
+            const d = partialX(fxFn, px, py, pz) + partialY(fyFn, px, py, pz) + partialZ(fzFn, px, py, pz);
+            return Math.abs(d) < 1e-4;
+          });
+          const isIrrotational = samplePts.every(([px, py, pz]) => {
+            const cx = partialY(fzFn, px, py, pz) - partialZ(fyFn, px, py, pz);
+            const cy = partialZ(fxFn, px, py, pz) - partialX(fzFn, px, py, pz);
+            const cz = partialX(fyFn, px, py, pz) - partialY(fxFn, px, py, pz);
+            return Math.hypot(cx, cy, cz) < 1e-4;
+          });
+
+          document.getElementById("viz-heading").textContent = "3D Vector Field Flow, Divergence & Curl";
+          document.getElementById("viz-subheading").textContent = "Cyan arrows = field F(x,y,z) • Green = F(P) • Magenta = Curl (∇ × F)";
+
+          badgesEl.innerHTML = `
+            <span class="px-2.5 py-1 rounded-lg ${
+              isSolenoidal
+                ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                : "bg-slate-800 text-slate-300 border-slate-700"
+            } border text-xs font-mono font-bold">
+              ${isSolenoidal ? "✓ Solenoidal (∇·F = 0)" : `∇·F = ${fmtNum(divVal)}`}
+            </span>
+            <span class="px-2.5 py-1 rounded-lg ${
+              isIrrotational
+                ? "bg-cyan-500/15 text-cyan-300 border-cyan-500/30"
+                : "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30"
+            } border text-xs font-mono font-bold">
+              ${isIrrotational ? "✓ Irrotational (∇×F = 0)" : `|∇×F| = ${fmtNum(curlMag)}`}
+            </span>
+          `;
+
+          const flowMeaning =
+            Math.abs(divVal) < 1e-4
+              ? "Incompressible / divergence-free flow at P"
+              : divVal > 0
+              ? "Outward source expansion (∇·F > 0) at P"
+              : "Inward sink convergence (∇·F < 0) at P";
+
+          const steps = [
+            `Vector Field at P(${x0}, ${y0}, ${z0}): F(P) = ${fmtVec(fAtP)}`,
+            `Divergence: ∇·F = ∂Fₓ/∂x + ∂Fᵧ/∂y + ∂F₂/∂z = ${fmtNum(dFxdx)} + ${fmtNum(dFydy)} + ${fmtNum(dFzdz)} = ${fmtNum(divVal)}`,
+            `Physical Interpretation: ${flowMeaning}`,
+            `Curl: ∇ × F = ${fmtVec(curlVec)}  (|∇ × F| = ${fmtNum(curlMag)})`,
+            `Classification: ${isSolenoidal ? "Solenoidal (∇·F = 0)" : "Non-solenoidal"} & ${
+              isIrrotational ? "Irrotational / Conservative (∇×F = 0)" : "Rotational (∇×F ≠ 0)"
+            }`
+          ];
+          renderSteps(steps);
+
+          hudEl.innerHTML = `
+            <div class="text-slate-300 font-mono">Probe P: (${x0}, ${y0}, ${z0})</div>
+            <div class="text-emerald-300 font-mono">F(P) = ${fmtVec(fAtP)}</div>
+            <div class="text-cyan-300 font-mono font-bold">Div (∇·F) = ${fmtNum(divVal)}</div>
+            <div class="text-fuchsia-300 font-mono font-bold">Curl (∇×F) = ${fmtVec(curlVec)}</div>
+          `;
+
+          legendEl.innerHTML = `
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-cyan-400"></span>3D Field Grid Arrows</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-yellow-300"></span>Probe Point P</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-400"></span>Field F(P)</div>
+            <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-fuchsia-400"></span>Curl Vector ∇×F</div>
+          `;
+
+          const fMag = Math.hypot(...fAtP);
+          const fScale = fMag > 2.5 ? 2.5 / fMag : 1;
+          const cScale = curlMag > 2.5 ? 2.5 / curlMag : 1;
+
+          currentScene = {
+            type: "vectorField",
+            point: [x0, y0, z0],
+            evalField: (x, y, z) => [fxFn(x, y, z), fyFn(x, y, z), fzFn(x, y, z)],
+            vectors: [
+              { vec: fAtP.map((v) => v * fScale), color: "#34d399", label: "F(P)" },
+              { vec: curlVec.map((v) => v * cScale), color: "#e879f9", label: "∇×F" }
+            ]
+          };
+        }
+
+        drawScene();
+      } catch (err) {
+        setParseStatus(false, err.message || "Check Syntax");
+      }
+    }
+
+    function renderSteps(steps) {
+      const stepsEl = document.getElementById("math-steps-list");
+      lastCopiedSteps = steps.map((s, i) => `Step ${i + 1}: ${s}`).join("\n");
+      stepsEl.innerHTML = steps
+        .map(
+          (step, idx) => `
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-start gap-2.5">
+            <span class="px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-400 font-mono text-xs font-bold shrink-0">
+              ${idx + 1}
+            </span>
+            <div class="font-mono text-xs sm:text-[13px] text-slate-200 leading-relaxed break-words">${escapeHtml(step)}</div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function copyStepsToClipboard() {
+      if (!lastCopiedSteps) return;
+      const ta = document.createElement("textarea");
+      ta.value = lastCopiedSteps;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("Steps copied to clipboard!");
+      } catch (e) {
+        showToast("Could not copy automatically.");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById("toast-msg");
+      box.textContent = msg;
+      box.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => box.classList.add("hidden"), 2300);
+    }
+
+    // =========================================================================
+    // 5. PURE HTML5 3D PROJECTION & RENDERING ENGINE
+    // =========================================================================
+    const canvas = document.getElementById("simCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let camYaw = 0.68;
+    let camPitch = 0.45;
+    let camZoom = 1.0;
+    let autoSpin = false;
+    let dragging = false;
+    let prevPointer = { x: 0, y: 0 };
+
+    function resizeCanvas() {
+      const wrapper = document.getElementById("canvas-wrapper");
+      if (!wrapper) return;
+      const rect = wrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(300, rect.width) * dpr;
+      canvas.height = Math.max(280, rect.height) * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawScene();
+    }
+
+    function project3D(x, y, z, w, h, centerOffset) {
+      const cx = x - centerOffset[0];
+      const cy = y - centerOffset[1];
+      const cz = z - centerOffset[2];
+
+      const cosY = Math.cos(camYaw);
+      const sinY = Math.sin(camYaw);
+      const x1 = cx * cosY - cy * sinY;
+      const y1 = cx * sinY + cy * cosY;
+
+      const cosP = Math.cos(camPitch);
+      const sinP = Math.sin(camPitch);
+      const y2 = y1 * cosP - cz * sinP;
+      const z2 = y1 * sinP + cz * cosP;
+
+      const baseScale = Math.min(w, h) * 0.125 * camZoom;
+      const persp = 10 / (10 + y2 * 0.3);
+      return {
+        sx: w * 0.52 + x1 * baseScale * persp,
+        sy: h * 0.55 - z2 * baseScale * persp
+      };
+    }
+
+    function drawArrow3D(start, vec, color, label, w, h, centerOffset, lineWidth = 3) {
+      const mag = Math.hypot(...vec);
+      if (mag < 1e-5) return;
+
+      const end = [start[0] + vec[0], start[1] + vec[1], start[2] + vec[2]];
+      const p1 = project3D(start[0], start[1], start[2], w, h, centerOffset);
+      const p2 = project3D(end[0], end[1], end[2], w, h, centerOffset);
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.beginPath();
+      ctx.moveTo(p1.sx, p1.sy);
+      ctx.lineTo(p2.sx, p2.sy);
+      ctx.stroke();
+
+      const ang = Math.atan2(p2.sy - p1.sy, p2.sx - p1.sx);
+      const head = lineWidth > 2 ? 11 : 6;
+      ctx.beginPath();
+      ctx.moveTo(p2.sx, p2.sy);
+      ctx.lineTo(p2.sx - head * Math.cos(ang - Math.PI / 6), p2.sy - head * Math.sin(ang - Math.PI / 6));
+      ctx.lineTo(p2.sx - head * Math.cos(ang + Math.PI / 6), p2.sy - head * Math.sin(ang + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+
+      if (label) {
+        ctx.font = "bold 12px 'JetBrains Mono', monospace";
+        ctx.fillText(label, p2.sx + 7, p2.sy - 5);
+      }
+      ctx.restore();
+    }
+
+    function drawSurfaceMesh(evalZ, color, centerOffset, w, h) {
+      const span = 2.4;
+      const gridN = 16;
+      const step = (span * 2) / gridN;
+      const cx = centerOffset[0];
+      const cy = centerOffset[1];
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.1;
+
+      for (let i = 0; i <= gridN; i++) {
+        const x = cx - span + i * step;
+        ctx.beginPath();
+        let active = false;
+        for (let j = 0; j <= gridN; j++) {
+          const y = cy - span + j * step;
+          const z = evalZ(x, y);
+          if (z === null || !Number.isFinite(z)) {
+            active = false;
+            continue;
+          }
+          const pt = project3D(x, y, z, w, h, centerOffset);
+          if (!active) {
+            ctx.moveTo(pt.sx, pt.sy);
+            active = true;
+          } else {
+            ctx.lineTo(pt.sx, pt.sy);
+          }
+        }
+        ctx.stroke();
+      }
+
+      for (let j = 0; j <= gridN; j++) {
+        const y = cy - span + j * step;
+        ctx.beginPath();
+        let active = false;
+        for (let i = 0; i <= gridN; i++) {
+          const x = cx - span + i * step;
+          const z = evalZ(x, y);
+          if (z === null || !Number.isFinite(z)) {
+            active = false;
+            continue;
+          }
+          const pt = project3D(x, y, z, w, h, centerOffset);
+          if (!active) {
+            ctx.moveTo(pt.sx, pt.sy);
+            active = true;
+          } else {
+            ctx.lineTo(pt.sx, pt.sy);
+          }
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawAngleArc(origin, v1, v2, label, w, h, centerOffset) {
+      const m1 = Math.hypot(...v1);
+      const m2 = Math.hypot(...v2);
+      if (m1 < 1e-5 || m2 < 1e-5) return;
+
+      const u1 = v1.map((c) => c / m1);
+      const u2 = v2.map((c) => c / m2);
+      const radius = 0.85;
+      const steps = 16;
+
+      ctx.save();
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      let midScreen = null;
+
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const interp = [
+          u1[0] * (1 - t) + u2[0] * t,
+          u1[1] * (1 - t) + u2[1] * t,
+          u1[2] * (1 - t) + u2[2] * t
+        ];
+        const im = Math.hypot(...interp) || 1;
+        const pt3 = [
+          origin[0] + (interp[0] / im) * radius,
+          origin[1] + (interp[1] / im) * radius,
+          origin[2] + (interp[2] / im) * radius
+        ];
+        const scr = project3D(pt3[0], pt3[1], pt3[2], w, h, centerOffset);
+        if (i === 0) ctx.moveTo(scr.sx, scr.sy);
+        else ctx.lineTo(scr.sx, scr.sy);
+        if (i === Math.floor(steps / 2)) midScreen = scr;
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (midScreen && label) {
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "bold 12px 'JetBrains Mono', monospace";
+        ctx.fillText(label, midScreen.sx + 6, midScreen.sy - 4);
+      }
+      ctx.restore();
+    }
+
+    function drawScene() {
+      if (!currentScene) return;
+      const wrapper = document.getElementById("canvas-wrapper");
+      const rect = wrapper.getBoundingClientRect();
+      const w = rect.width || 650;
+      const h = rect.height || 440;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#020617";
+      ctx.fillRect(0, 0, w, h);
+
+      const pt = currentScene.point || [0, 0, 0];
+      // Keep camera centered cleanly around evaluation point P
+      const centerOffset = [pt[0] * 0.65, pt[1] * 0.65, pt[2] * 0.65];
+
+      // Reference XY ground grid at z = 0
+      ctx.save();
+      ctx.strokeStyle = "rgba(51, 65, 85, 0.25)";
+      ctx.lineWidth = 1;
+      for (let g = -3; g <= 3; g++) {
+        const a1 = project3D(g, -3, 0, w, h, centerOffset);
+        const a2 = project3D(g, 3, 0, w, h, centerOffset);
+        ctx.beginPath();
+        ctx.moveTo(a1.sx, a1.sy);
+        ctx.lineTo(a2.sx, a2.sy);
+        ctx.stroke();
+
+        const b1 = project3D(-3, g, 0, w, h, centerOffset);
+        const b2 = project3D(3, g, 0, w, h, centerOffset);
+        ctx.beginPath();
+        ctx.moveTo(b1.sx, b1.sy);
+        ctx.lineTo(b2.sx, b2.sy);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Draw X, Y, Z Coordinate Axes
+      const axes = [
+        { from: [-3.2, 0, 0], to: [3.2, 0, 0], label: "X", color: "rgba(248, 113, 113, 0.6)" },
+        { from: [0, -3.2, 0], to: [0, 3.2, 0], label: "Y", color: "rgba(74, 222, 128, 0.6)" },
+        { from: [0, 0, -2.8], to: [0, 0, 3.2], label: "Z", color: "rgba(96, 165, 250, 0.6)" }
+      ];
+      axes.forEach((ax) => {
+        const p1 = project3D(...ax.from, w, h, centerOffset);
+        const p2 = project3D(...ax.to, w, h, centerOffset);
+        ctx.save();
+        ctx.strokeStyle = ax.color;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(p1.sx, p1.sy);
+        ctx.lineTo(p2.sx, p2.sy);
+        ctx.stroke();
+        ctx.fillStyle = ax.color;
+        ctx.font = "bold 12px Inter, sans-serif";
+        ctx.fillText(ax.label, p2.sx + 6, p2.sy + 4);
+        ctx.restore();
+      });
+
+      // Draw 3D Surfaces or 3D Vector Field Grid
+      if (currentScene.type === "surfaces" && currentScene.surfaces) {
+        currentScene.surfaces.forEach((surf) => {
+          drawSurfaceMesh(surf.evalZ, surf.color, centerOffset, w, h);
+        });
+      } else if (currentScene.type === "vectorField" && currentScene.evalField) {
+        const coords = [-1.5, 0, 1.5];
+        coords.forEach((gx) => {
+          coords.forEach((gy) => {
+            coords.forEach((gz) => {
+              const bx = pt[0] + gx;
+              const by = pt[1] + gy;
+              const bz = pt[2] + gz;
+              const fv = currentScene.evalField(bx, by, bz);
+              const mag = Math.hypot(...fv);
+              if (mag > 1e-4) {
+                const norm = fv.map((c) => (c / mag) * 0.65);
+                drawArrow3D([bx, by, bz], norm, "rgba(34, 211, 238, 0.42)", "", w, h, centerOffset, 1.4);
+              }
+            });
+          });
+        });
+      }
+
+      // Draw Angle Arc if present
+      if (currentScene.angleArc) {
+        drawAngleArc(
+          pt,
+          currentScene.angleArc.v1,
+          currentScene.angleArc.v2,
+          currentScene.angleArc.label,
+          w,
+          h,
+          centerOffset
+        );
+      }
+
+      // Draw Highlighted Vectors at Point P
+      if (currentScene.vectors) {
+        currentScene.vectors.forEach((v) => {
+          drawArrow3D(pt, v.vec, v.color, v.label, w, h, centerOffset, 3.2);
+        });
+      }
+
+      // Draw Point P Marker
+      const pScr = project3D(pt[0], pt[1], pt[2], w, h, centerOffset);
+      ctx.save();
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(pScr.sx, pScr.sy, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#020617";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#fef08a";
+      ctx.font = "bold 12px 'JetBrains Mono', monospace";
+      ctx.fillText(`P(${pt[0]},${pt[1]},${pt[2]})`, pScr.sx + 9, pScr.sy + 14);
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 6. CAMERA CONTROLS & PRESENTER MODE
+    // =========================================================================
+    canvas.addEventListener("mousedown", (e) => {
+      dragging = true;
+      prevPointer = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener("mouseup", () => {
+      dragging = false;
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!dragging) return;
+      camYaw += (e.clientX - prevPointer.x) * 0.008;
+      camPitch = Math.max(-1.3, Math.min(1.3, camPitch + (e.clientY - prevPointer.y) * 0.008));
+      prevPointer = { x: e.clientX, y: e.clientY };
+      drawScene();
+    });
+
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      adjustZoom(e.deltaY < 0 ? 1.1 : 0.9);
+    }, { passive: false });
+
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 1) {
+        dragging = true;
+        prevPointer = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    }, { passive: true });
+    canvas.addEventListener("touchend", () => {
+      dragging = false;
+    });
+    canvas.addEventListener("touchmove", (e) => {
+      if (!dragging || e.touches.length !== 1) return;
+      camYaw += (e.touches[0].clientX - prevPointer.x) * 0.008;
+      camPitch = Math.max(-1.3, Math.min(1.3, camPitch + (e.touches[0].clientY - prevPointer.y) * 0.008));
+      prevPointer = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      drawScene();
+    }, { passive: true });
+
+    function adjustZoom(factor) {
+      camZoom = Math.max(0.45, Math.min(2.6, camZoom * factor));
+      drawScene();
+    }
+
+    function resetCamera() {
+      camYaw = 0.68;
+      camPitch = 0.45;
+      camZoom = 1.0;
+      drawScene();
+    }
+
+    function toggleSpin() {
+      autoSpin = !autoSpin;
+      document.getElementById("btn-spin").textContent = `Auto-Rotate: ${autoSpin ? "ON" : "OFF"}`;
+    }
+
+    function togglePresenterMode() {
+      document.body.classList.toggle("presenter-active");
+      const active = document.body.classList.contains("presenter-active");
+      document.getElementById("btn-presenter").textContent = active ? "Exit Presenter" : "Presenter Mode";
+      resizeCanvas();
+    }
+
+    function animate() {
+      if (autoSpin && !dragging) {
+        camYaw += 0.007;
+        drawScene();
+      }
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+
+    window.onload = function () {
+      switchTab("grad");
+      resizeCanvas();
+      animate();
+    };
+  </script>
+</body></html>
